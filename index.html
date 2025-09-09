@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Bias Finder — Interactive</title>
+<style>
+  :root{
+    --bg:#0f1724;
+    --card:#0b1220;
+    --muted:#98a0b3;
+    --accent:#2dd4bf;
+    --accent-2:#60a5fa;
+    --glass: rgba(255,255,255,0.03);
+    --glass-2: rgba(255,255,255,0.02);
+    --radius:14px;
+    --maxw:980px;
+    --ease:cubic-bezier(.2,.9,.25,1);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;font-family:Inter,Segoe UI,Roboto,system-ui,-apple-system,"Helvetica Neue",Arial;
+    background:linear-gradient(180deg,#071028 0%, #07182a 60%);
+    color:#e6eef8;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
+    display:flex;align-items:flex-start;justify-content:center;padding:20px 16px;
+  }
+  .wrap{width:100%;max-width:var(--maxw);margin:12px auto 80px;}
+  header{display:flex;gap:12px;align-items:center;margin-bottom:14px}
+  .logo{
+    width:56px;height:56px;border-radius:12px;background:
+    linear-gradient(135deg,var(--accent),var(--accent-2));
+    display:flex;align-items:center;justify-content:center;box-shadow:0 6px 24px rgba(2,6,23,0.6);
+    transform:translateZ(0);
+  }
+  .logo svg{filter:drop-shadow(0 6px 18px rgba(30,58,138,0.18))}
+  h1{font-size:18px;margin:0 0 0;letter-spacing:1px}
+  p.lead{margin:4px 0 0;color:var(--muted);font-size:13px}
+
+  main{display:grid;grid-template-columns:1fr 360px;gap:18px;align-items:start}
+  @media (max-width:900px){
+    main{grid-template-columns:1fr; padding-bottom:50px}
+  }
+
+  /* Scenario card */
+  .card{background:linear-gradient(180deg,var(--card), #071427);border-radius:var(--radius);padding:14px;box-shadow:0 6px 30px rgba(2,6,23,0.55);border:1px solid rgba(255,255,255,0.03)}
+  label{display:block;color:var(--muted);font-size:13px;margin-bottom:8px}
+  textarea#scenario{width:100%;min-height:160px;border-radius:10px;padding:12px;background:var(--glass);border:1px solid rgba(255,255,255,0.03);color:#eaf3ff;font-size:14px;resize:vertical}
+  .btn-row{display:flex;gap:8px;margin-top:10px;align-items:center}
+  button.primary{
+    background:linear-gradient(90deg,var(--accent),var(--accent-2));color:#052033;border:0;padding:10px 14px;border-radius:10px;font-weight:600;cursor:pointer;box-shadow:0 8px 30px rgba(45,212,191,0.12);
+    transform:translateZ(0);transition:transform .22s var(--ease);
+  }
+  button.primary:active{transform:translateY(2px) scale(.997)}
+  button.ghost{background:transparent;border:1px solid rgba(255,255,255,0.05);color:var(--muted);padding:9px 12px;border-radius:10px;cursor:pointer}
+
+  .hint{font-size:13px;color:var(--muted);margin-left:auto}
+
+  /* results column */
+  .results{position:sticky;top:22px}
+  .results h2{font-size:14px;margin:0 0 8px}
+  .list{display:flex;flex-direction:column;gap:10px;max-height:72vh;overflow:auto;padding-right:6px}
+  .bias-card{
+    display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:10px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.015));
+    border:1px solid rgba(255,255,255,0.02);transform-origin:left center;transition:all .32s var(--ease);
+  }
+  .bias-card:hover{transform:translateY(-6px) scale(1.01);box-shadow:0 22px 50px rgba(2,6,23,0.6)}
+  .score{
+    min-width:56px;height:56px;border-radius:10px;background:linear-gradient(180deg,#071b2a,#081426);display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--accent-2);border:1px solid rgba(255,255,255,0.03)
+  }
+  .meta{flex:1}
+  .meta h3{margin:0;font-size:15px}
+  .meta p{margin:6px 0 0;color:var(--muted);font-size:13px}
+  .tagline{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+  .chip{background:var(--glass-2);padding:6px 8px;border-radius:8px;font-size:12px;color:var(--muted);border:1px solid rgba(255,255,255,0.02)}
+  .details{margin-top:10px;padding-top:10px;border-top:1px dashed rgba(255,255,255,0.02)}
+  .small{font-size:13px;color:var(--muted);}
+
+  /* expanded detail */
+  .explain{display:grid;grid-template-columns:1fr 110px;gap:8px;align-items:start}
+  .btn-ghost{background:transparent;border:0;color:var(--accent);cursor:pointer;font-weight:600}
+  .question{display:flex;gap:10px;align-items:center;margin-top:8px}
+  .check{width:18px;height:18px;border-radius:6px;border:1px solid rgba(255,255,255,0.06);display:inline-flex;align-items:center;justify-content:center}
+  .check.on{background:var(--accent);border:0;color:#052033;font-weight:700}
+
+  /* brain animation */
+  .brain-wrap{display:flex;justify-content:center;align-items:center;padding:18px}
+  .pulse{
+    width:72px;height:72px;border-radius:20px;background:linear-gradient(135deg,#063045,#072a3b);display:flex;align-items:center;justify-content:center;
+    box-shadow:0 12px 40px rgba(2,6,23,0.6), 0 0 0 6px rgba(96,165,250,0.04);
+    animation:pop 2.8s var(--ease) infinite;
+  }
+  @keyframes pop{
+    0%{transform:scale(1)}
+    50%{transform:scale(1.06)}
+    100%{transform:scale(1)}
+  }
+
+  footer{margin-top:18px;color:var(--muted);font-size:13px;text-align:center}
+
+  /* small helpers */
+  .muted{color:var(--muted)}
+  .fade-in{animation:fade .6s var(--ease) both}
+  @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+  /* accessibility focus */
+  button:focus, [role="button"]:focus, textarea:focus{outline:3px solid rgba(96,165,250,0.14);outline-offset:3px}
+
+</style>
+</head>
+<body>
+  <div class="wrap" role="application" aria-label="Bias Finder interactive app">
+    <header>
+      <div class="logo" aria-hidden="true">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 2C9 2 6.7 4 6 6.8C5.2 9.6 6 12.8 8.1 14.8C10.2 16.8 11.8 18 12 22C12.2 18 13.8 16.8 15.9 14.8C18 12.8 18.8 9.6 18 6.8C17.3 4 15 2 12 2Z" fill="white" opacity="0.95"/>
+        </svg>
+      </div>
+      <div>
+        <h1>Bias Finder</h1>
+        <p class="lead">Type a scenario and the app will suggest likely cognitive biases with explanations & fixes.</p>
+      </div>
+    </header>
+
+    <main>
+      <section class="card" aria-labelledby="scenarioLabel">
+        <label id="scenarioLabel">Describe a real scenario (text, chat, decision, or memory)</label>
+        <textarea id="scenario" placeholder="e.g., I keep investing more in a failing project because we've already spent lots of time and money..."></textarea>
+
+        <div class="btn-row">
+          <button class="primary" id="analyzeBtn" aria-live="polite">Analyze scenario</button>
+          <button class="ghost" id="clearBtn">Clear</button>
+          <div class="hint muted">Mobile-first • Offline • No data leaves your device</div>
+        </div>
+
+        <div id="explainPanel" class="details muted small" style="margin-top:12px;display:none"></div>
+      </section>
+
+      <aside class="results">
+        <div class="card">
+          <div style="display:flex;align-items:center;gap:12px; width:100%">
+            <div class="brain-wrap" aria-hidden="true">
+              <div class="pulse" id="brain">
+                <svg width="42" height="42" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path fill="white" d="M12 3c-1 0-2.1.3-3 .9C6.6 5.1 5 7 5 9c0 1 .4 1.9 1 2.6V19c0 1 .7 2 2 2h8c1.7 0 3-1.3 3-3v-5.6c.6-.7 1-1.6 1-2.6 0-2-1.6-3.9-4-5.1C14.1 3.3 13 3 12 3z" opacity="0.9"/></svg>
+              </div>
+            </div>
+            <div style="flex:1">
+              <h2>Suggested biases</h2>
+              <div class="muted" id="summary">Paste a scenario and tap <strong>Analyze</strong>.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="list" id="resultsList" aria-live="polite" style="margin-top:12px"></div>
+
+        <footer class="card" style="margin-top:12px">
+          <div class="muted" style="font-size:13px">Tap a bias to expand. Use the checklist to test whether it applies to your scenario. Confidence updates in realtime.</div>
+        </footer>
+      </aside>
+    </main>
+  </div>
+
+<script>
+/*
+  Simple single-file bias finder.
+  - biasData: bias entries with keywords, description, mitigations, diagnostic questions
+  - Basic matching: count keywords matched in text (case-insensitive)
+  - Confidence formula: normalized hits + checklist adjustments
+*/
+
+const biasData = {
+  "Sunk cost / Escalation of commitment": {
+    keywords: ["sunk cost","already spent","can't abandon","investing more","too much time","can't stop","walk away","throw good money"],
+    short: "Continuing a path because of prior investments rather than current value.",
+    tips: ["Re-evaluate based on future returns only","Set pre-defined decision rules","Ask: Would I start this today?"],
+    questions: [
+      "Are you feeling it would be wasteful to stop because of past commitment?",
+      "Would a fresh decision (ignoring past spend) change your choice?"
+    ]
+  },
+  "Confirmation bias": {
+    keywords: ["confirm","evidence that supports","seek evidence","I knew it","proof that","only read","filter","agree with me","see only"],
+    short: "Favoring information that confirms existing beliefs.",
+    tips: ["Actively look for disconfirming evidence","Play devil's advocate","Ask neutral questions"],
+    questions: [
+      "Do you primarily notice info that supports your current belief?",
+      "Have you ignored or discounted opposing evidence?"
+    ]
+  },
+  "Availability heuristic": {
+    keywords: ["recent","vivid","I remember","easy to recall","I just saw","everyone says","popular","viral"],
+    short: "Estimating likelihood from how easily examples come to mind.",
+    tips: ["Check base rates and statistics","Ask how representative examples are","List counterexamples"],
+    questions: [
+      "Are you judging frequency from recent/vivid examples?",
+      "Did a memorable story influence your judgement?"
+    ]
+  },
+  "Anchoring": {
+    keywords: ["starting point","anchor","initial price","first offer","baseline","initial figure","start with"],
+    short: "Relying too heavily on the first piece of information.",
+    tips: ["Reset anchors by using multiple starting points","Consider absolute numbers independent of the anchor"],
+    questions: [
+      "Does an initial number or example shape your estimation?",
+      "Would you change your estimate if the anchor were removed?"
+    ]
+  },
+  "Loss aversion": {
+    keywords: ["lose","risk of losing","avoid loss","losses","scared to lose","give up","forfeit"],
+    short: "We prefer avoiding losses more than acquiring equivalent gains.",
+    tips: ["Frame outcomes in both gain and loss terms","Quantify upside vs downside objectively"],
+    questions: [
+      "Are you avoiding an option mainly because of potential loss?",
+      "Would the upside outweigh the emotional cost of loss?"
+    ]
+  },
+  "Overconfidence": {
+    keywords: ["sure","certain","definitely","no doubt","guaranteed","confident that","can't fail"],
+    short: "Overestimating the accuracy of your beliefs or ability.",
+    tips: ["Estimate error margins","Seek outside views","run small experiments"],
+    questions: [
+      "Are you underestimating uncertainty?",
+      "Have you considered how you could be wrong?"
+    ]
+  },
+  "Status quo / Default bias": {
+    keywords: ["keep doing","status quo","default","as is","leave it","habit","stick with"],
+    short: "Preferring the current state even when alternatives may be better.",
+    tips: ["Force a comparison with alternatives","Calculate opportunity costs"],
+    questions: [
+      "Are you preferring inaction over change by default?",
+      "Would switching be better in measurable ways?"
+    ]
+  },
+  "Framing effect": {
+    keywords: ["frame","presented as","wording","pitch","how it's described","framed","compared as"],
+    short: "Decisions change depending on how options are presented.",
+    tips: ["Reframe options in multiple ways","Test neutral wording"],
+    questions: [
+      "Could different phrasing change your preference?",
+      "Are you swayed by gain/loss wording?"
+    ]
+  },
+  "Halo effect": {
+    keywords: ["liked them","great brand","reputable","charismatic","good person","trustworthy","one good thing"],
+    short: "Letting one positive trait influence unrelated judgments.",
+    tips: ["Separate attributes and evaluate independently","Use checklists for decisions"],
+    questions: [
+      "Are you letting one positive quality color unrelated judgements?",
+      "Would others rate aspects differently?"
+    ]
+  },
+  "Projection bias": {
+    keywords: ["I feel now","assuming others think","we assume we'll want","we think people want","they will like"],
+    short: "Projecting current preferences onto future or onto others.",
+    tips: ["Ask 'would future-me agree?'", "Gather others' input explicitly"],
+    questions: [
+      "Are you assuming others or future you feel the same as now?",
+      "Have you checked whether preferences change with context?"
+    ]
+  },
+  "Neglect of probability / Insensitivity to sample size": {
+    keywords: ["unlikely","rare","doesn't matter","sample too small","one example","small sample","n=1"],
+    short: "Ignoring proper probability or sample size when judging outcomes.",
+    tips: ["Check base rates and sample size","Use confidence intervals"],
+    questions: [
+      "Are you making big decisions from a small or rare sample?",
+      "Have you checked statistical likelihoods?"
+    ]
+  },
+  "Availability cascade / Social proof": {
+    keywords: ["everyone says","it's trending","people say","social proof","popular opinion","most believe"],
+    short: "Beliefs gain credibility through repetition and social reinforcement.",
+    tips: ["Investigate origin of the claim","Ask independent experts"],
+    questions: [
+      "Is repetition or popularity driving your belief?",
+      "Did you trace the claim to original evidence?"
+    ]
+  },
+  "Hindsight bias": {
+    keywords: ["knew it all along","obvious after","should have seen it","predictable"],
+    short: "Seeing past events as more predictable after they happen.",
+    tips: ["Record your predictions & compare","consider alternative plausible outcomes"],
+    questions: [
+      "Are you saying it was obvious after the fact?",
+      "Did you overestimate how predictable things were?"
+    ]
+  },
+  // -- fallback / catch-all entry for many memory/recognition biases
+  "Memory biases (general)": {
+    keywords: ["remember","recall","vivid memory","forget","memory","misremember","misattributed"],
+    short: "Errors in encoding, storage, or retrieval of memories that distort decisions.",
+    tips: ["Corroborate with external records","ask neutral follow-up questions"],
+    questions: [
+      "Could your memory be incomplete or reconstructed?",
+      "Is there recorded evidence (email, log) to check?"
+    ]
+  }
+};
+
+// Utility helpers
+const normalize = s => (s||"").toLowerCase();
+const tokenize = s => normalize(s).split(/[^a-z0-9\-]+/).filter(Boolean);
+
+// Analyze function
+function analyze(text){
+  const tokens = tokenize(text);
+  const results = [];
+  for(const [name,data] of Object.entries(biasData)){
+    let hits = 0;
+    const matched = new Set();
+    for(const kw of data.keywords){
+      const nkw = kw.toLowerCase();
+      // match with whole token or substring
+      if(tokens.includes(nkw) || normalize(text).includes(nkw)){
+        hits++;
+        matched.add(kw);
+      } else {
+        // attempt individual words in keyword phrase
+        const parts = nkw.split(/\s+/);
+        let partsMatched = parts.filter(p => tokens.includes(p) || normalize(text).includes(p)).length;
+        if(partsMatched >= Math.ceil(parts.length/2)) { hits++; matched.add(kw) }
+      }
+    }
+    // base confidence from keyword hits and relative keyword count
+    const base = Math.min(1, hits / Math.max(1, data.keywords.length) + Math.min(0.35, hits*0.06));
+    results.push({name, hits, matched:Array.from(matched), base, data});
+  }
+  // sort by base desc then hits
+  results.sort((a,b)=> (b.base - a.base) || (b.hits - a.hits));
+  return results;
+}
+
+// UI wiring
+const analyzeBtn = document.getElementById('analyzeBtn');
+const clearBtn = document.getElementById('clearBtn');
+const scenarioEl = document.getElementById('scenario');
+const resultsList = document.getElementById('resultsList');
+const summaryEl = document.getElementById('summary');
+const explainPanel = document.getElementById('explainPanel');
+
+analyzeBtn.addEventListener('click', ()=> {
+  const text = scenarioEl.value.trim();
+  if(!text){ summaryEl.textContent = 'Please enter a scenario to analyze.'; resultsList.innerHTML=''; explainPanel.style.display='none'; return; }
+  summaryEl.textContent = 'Analyzing...';
+  // animate brain pulse
+  document.getElementById('brain').style.transform = 'scale(1.06)';
+  setTimeout(()=> document.getElementById('brain').style.transform = '', 300);
+
+  const raw = analyze(text);
+  // Filter top suggestions that have some base > 0
+  const top = raw.filter(r=> r.base > 0).slice(0,12);
+  if(top.length === 0){
+    summaryEl.textContent = 'No strong matches found. Try adding more details or keywords (e.g., "I keep investing", "I only look for confirming news").';
+    resultsList.innerHTML='';
+    explainPanel.style.display='none';
+    return;
+  }
+  summaryEl.textContent = `Top ${top.length} candidates — tap a bias for details & a checklist.`;
+  renderList(top, text);
+});
+
+clearBtn.addEventListener('click', ()=> {
+  scenarioEl.value='';
+  summaryEl.textContent = 'Paste a scenario and tap Analyze.';
+  resultsList.innerHTML='';
+  explainPanel.style.display='none';
+});
+
+// Render functions
+function renderList(items, text){
+  resultsList.innerHTML = '';
+  items.forEach((it, idx) => {
+    const el = document.createElement('div');
+    el.className = 'bias-card fade-in';
+    el.innerHTML = `
+      <div class="score" aria-hidden="true">${Math.round(it.base*100)}%</div>
+      <div class="meta">
+        <h3>${it.name}</h3>
+        <p class="muted small">${it.data.short}</p>
+        <div class="tagline" aria-hidden="true">${it.matched.slice(0,4).map(k=>`<div class="chip">${escapeHtml(k)}</div>`).join('')}</div>
+        <div class="details" style="display:none">
+          <div class="explain">
+            <div>
+              <div class="small"><strong>Why suggested</strong></div>
+              <div class="small muted" style="margin-top:6px">${explainMatch(it, text)}</div>
+              <div style="margin-top:10px"><strong>Mitigation & quick fixes</strong></div>
+              <div class="small muted" style="margin-top:6px">${it.data.tips.map(t=>`• ${escapeHtml(t)}`).join('<br>')}</div>
+            </div>
+            <div>
+              <div style="text-align:right"><button class="btn-ghost expandClose">Close</button></div>
+              <div style="margin-top:8px"><strong>Checklist</strong></div>
+              <div id="checklist-${idx}" style="margin-top:8px"></div>
+              <div style="margin-top:8px"><strong>Confidence</strong></div>
+              <div id="conf-${idx}" style="font-weight:700;margin-top:6px">${Math.round(it.base*100)}%</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+    // toggle expand
+    el.addEventListener('click', (e)=>{
+      // avoid toggle when clicking inside buttons
+      const details = el.querySelector('.details');
+      const already = details.style.display !== 'none';
+      // collapse any open card
+      document.querySelectorAll('.bias-card .details').forEach(d=> d.style.display='none');
+      if(!already){
+        details.style.display = 'block';
+        renderChecklist(it, idx);
+        explainPanel.style.display='block';
+        explainPanel.innerHTML = `<strong>Scenario snippet:</strong> <span class="muted">${escapeHtml(shorten(text,240))}</span>`;
+      } else {
+        details.style.display = 'none';
+      }
+    }, {capture:false});
+
+    // close button inside detail
+    el.addEventListener('click', (ev)=>{
+      if(ev.target.classList.contains('expandClose')){
+        ev.stopPropagation();
+        el.querySelector('.details').style.display='none';
+      }
+    });
+
+    resultsList.appendChild(el);
+  });
+}
+
+// checklist rendering
+function renderChecklist(item, id){
+  const container = document.getElementById(`checklist-${id}`);
+  container.innerHTML = '';
+  const questions = item.data.questions || [];
+  const state = {score:item.base, checks: Array(questions.length).fill(false)};
+  questions.forEach((q,i)=>{
+    const row = document.createElement('div');
+    row.className = 'question';
+    row.innerHTML = `
+      <div class="check" data-on="false" role="button" tabindex="0" aria-pressed="false"></div>
+      <div style="flex:1" class="small">${escapeHtml(q)}</div>
+    `;
+    const checkEl = row.querySelector('.check');
+    const update = ()=>{
+      state.checks[i] = checkEl.classList.contains('on');
+      const checkedCount = state.checks.filter(Boolean).length;
+      // Recompute confidence: base + 0.15*(checked/total)
+      const conf = Math.min(0.995, item.base + (questions.length? (0.15 * checkedCount / questions.length) : 0));
+      document.getElementById(`conf-${id}`).textContent = `${Math.round(conf*100)}%`;
+    };
+    checkEl.addEventListener('click', ()=>{
+      checkEl.classList.toggle('on');
+      checkEl.setAttribute('aria-pressed', checkEl.classList.contains('on'));
+      update();
+    });
+    checkEl.addEventListener('keypress',(ev)=>{
+      if(ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); checkEl.click(); }
+    });
+    container.appendChild(row);
+  });
+}
+
+// explain why matched: highlight keywords found
+function explainMatch(item, text){
+  const found = item.matched;
+  if(found.length===0) return 'Matched by general patterns in your text.';
+  const bullets = found.map(k=>{
+    // find a short snippet around the first occurrence
+    const idx = normalize(text).indexOf(k.toLowerCase());
+    if(idx >= 0){
+      const start = Math.max(0, idx - 24);
+      const snippet = text.substring(start, idx + k.length + 24);
+      return `<strong>${escapeHtml(k)}</strong> — seen in “…${escapeHtml(shorten(snippet,80))}…”`;
+    } else {
+      return `<strong>${escapeHtml(k)}</strong>`;
+    }
+  });
+  return bullets.join('<br>');
+}
+
+// helpers
+function shorten(s, n=120){ if(s.length<=n) return s; return s.slice(0,n-1)+'…' }
+function escapeHtml(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }
+</script>
+</body>
+</html>
